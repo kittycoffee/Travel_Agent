@@ -1,39 +1,30 @@
-## 🧳 AI Travel Agent with Memory
-This Streamlit app implements an AI-powered travel assistant that remembers user preferences and past interactions. It utilizes OpenAI's GPT-4o for generating responses and Mem0 with Qdrant for maintaining conversation history.
+# 基于 Mem0 + DeepSeek + Qdrant 的智能记忆旅行代理 (AI Travel Agent with Memory)
 
-### Features
-- Chat-based interface for interacting with an AI travel assistant
-- Persistent memory of user preferences and past conversations
-- Utilizes OpenAI's GPT-4o model for intelligent responses
-- Implements memory storage and retrieval using Mem0 and Qdrant
-- User-specific conversation history and memory viewing
+这是一个具备**长期结构化记忆功能**的智能大模型旅行代理系统。项目基于开源生态进行深度二次开发与架构重构，攻克了传统大模型“无状态、金鱼脑”的痛点，实现了“端侧轻量计算向量 -> 云端异构多维存储 -> 国产大模型智能推理”的完整闭环。
 
-### How to get Started?
+## 项目核心亮点
 
-1. Clone the GitHub repository
-```bash
-git clone https://github.com/Shubhamsaboo/awesome-llm-apps.git
-cd awesome-llm-apps/llm_apps_with_memory_tutorials/ai_travel_agent_memory
-```
+* **国产大模型深度适配**：全面剥离原架构对单一闭源大模型（GPT-4o）的强依赖，全链路接入 DeepSeek-Chat 接口，实现更懂中文语境、性价比极高的智能推理。
+* **端云解耦分层架构**：
+  * **核心计算在本地**：引入本地轻量级向量计算模型 `all-MiniLM-L6-v2`（384维），大幅降低云端 Embedding 延迟，并通过国内镜像源治理，确保复杂网络环境下的零延迟加载。
+  * **海量数据在云端**：集中对接独立部署于腾讯云公网 Docker 环境下的 Qdrant 向量数据库，实现高可用、可扩展的持久化多用户记忆隔离。
+* **记忆流高纯度控制**：重构 Mem0 后台数据入库的拦截器逻辑。通过动态注入自定义中文记忆提取 System Prompt，严格切断 AI 冗余行程推荐造成的“噪声数据污染”，强制系统仅对用户的“客观事实（过敏史、身份、预算、硬性偏好）”进行中文高度浓缩提炼。
+* **现代化 Streamlit 交互**：重构 Streamlit 状态管理与 UI 渲染，彻底修复按钮状态闪烁与触发陷阱，支持多用户动态会话切换，并以结构化看板实时可视化云端记忆流。
 
-2. Install the required dependencies:
+## 架构设计与数据流向
 
-```bash
-pip install -r requirements.txt
-```
+系统运行时，数据通过四个独立层级高效运转，实现了计算与存储的完美解耦：
 
-3. Ensure Qdrant is running:
-The app expects Qdrant to be running on localhost:6333. Adjust the configuration in the code if your setup is different.
+1. **用户输入 (UI 层)**：用户在前端输入包含个人特性的长文本。
+2. **事实提炼 (LLM 层)**：后台劫持请求，暗中调用 DeepSeek API，配合自定义中文指令，将长文过滤闲聊，浓缩为精简的客观事实。
+3. **坐标量化 (Embedding 层)**：提炼出的中文事实传递给本地 CPU 运行的 `all-MiniLM` 模型，极速转化为 384 维的数字坐标。
+4. **永久封存 (存储层)**：通过公网发送至腾讯云 Docker Qdrant 专属集合 `travel_memories_384` 永久保存。下次对话时，系统自动拉取该集合内容，组装进 Prompt 喂给 DeepSeek。
 
-```bash
-docker pull qdrant/qdrant
+## 项目目录结构
 
-docker run -p 6333:6333 -p 6334:6334 \
-    -v $(pwd)/qdrant_storage:/qdrant/storage:z \
-    qdrant/qdrant
-```
-
-4. Run the Streamlit App
-```bash
-streamlit run travel_agent_memory.py
-```
+```text
+ai_travel_agent_memory/
+├── .env                    # 敏感环境变量（本地物理隔离，拒绝上传）
+├── .gitignore              # Git 忽略配置文件
+├── requirements.txt        # 项目核心依赖库（锁死兼容版本）
+└── travel_agent_memory.py  # 主程序（包含核心重构配置与 Streamlit UI）
